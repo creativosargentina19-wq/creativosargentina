@@ -2744,6 +2744,7 @@ window.CREATIVOS_JOBS = [
     ['url',         /^(url|link|enlace)\b/],
     ['description', /^(description|descripcion)\b/],
     ['tags',        /^(tags|herramientas)\b/],
+    ['closesAt',    /^(closesat|cierre|fecha de cierre|abierta hasta|hasta cuando)\b/],   // va antes que postedAt: "Fecha de cierre" no es la fecha de publicación
     ['postedAt',    /^(postedat|fecha)\b/]
   ];
 
@@ -2799,13 +2800,17 @@ window.CREATIVOS_JOBS = [
       if (/^[^\s@<>:"]+@[^\s@<>:"]+\.[^\s@<>:"]+$/.test(url)) url = `mailto:${url}`;
       const area = areaIndex[norm(get('area'))];
       const postedMs = parseDate(get('postedAt'));
+      const closeMs = parseDate(get('closesAt'));                                   // fecha hasta la que la búsqueda sigue abierta (opcional, salvo si se postula por mail)
 
       if (!title || !company || !area) continue;
       const esWeb = /^https?:\/\/[^\s]+$/i.test(url);
       const esMail = /^mailto:[^\s@<>:"?]+@[^\s@<>:"?]+\.[^\s@<>:"?]+$/i.test(url);   // solo la dirección: sin asunto ni otros parámetros
       if (!(esWeb || esMail) || url.length > 500) continue;
       if (Number.isNaN(postedMs) || postedMs > now + 864e5) continue;            // sin fecha válida o del futuro
-      if ((now - postedMs) / 864e5 > maxAgeDays) continue;                        // vencida: se oculta sola
+      if (esMail && Number.isNaN(closeMs)) continue;                              // por mail no hay forma de saber cuándo se cubre: la fecha de cierre es obligatoria
+      if (!Number.isNaN(closeMs)) {
+        if (closeMs < postedMs || now > closeMs + 15 * 36e5) continue;            // cierre anterior a la publicación o ya pasado (el día de cierre cuenta entero, hasta medianoche de Argentina)
+      } else if ((now - postedMs) / 864e5 > maxAgeDays) continue;                  // sin fecha de cierre: se oculta sola pasados maxAgeDays
       if (seen.has(url)) continue;
       seen.add(url);
 
@@ -2816,6 +2821,7 @@ window.CREATIVOS_JOBS = [
         modality: modeIndex[norm(get('modality'))] || '',                         // si no se entiende, queda "no indicada"
         location: clip(get('location'), 100) || 'Argentina',
         postedAt: isoDay(postedMs),
+        ...(Number.isNaN(closeMs) ? {} : { closesAt: isoDay(closeMs) }),
         url,
         description: clip(get('description'), 320)
       };
@@ -2887,6 +2893,9 @@ window.CREATIVOS_JOBS = [
   // (y mailto:, para búsquedas que piden mandar el CV por mail)
   const safeUrl = u => (/^(https?:\/\/|mailto:)/i.test(u || '') ? u : '#');
   const initials = name => String(name).split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+
+  // "2026-12-15" -> "15/12"
+  const fmtDay = iso => String(iso).slice(5, 10).split('-').reverse().join('/');
 
   function timeAgo(iso) {
     if (!iso) return '';   // si el aviso original no muestra fecha, no inventamos una
@@ -3107,7 +3116,7 @@ window.CREATIVOS_JOBS = [
             <span class="meta-group"><strong>${esc(j.company)}</strong><span>${esc(j.location)}</span></span>
             <span class="meta-group">${mode
               ? `<span class="tag tag-${esc(j.modality)}">${esc(mode.label)}</span>`
-              : '<span class="tag tag-none">Modalidad no indicada</span>'}<span>${esc(timeAgo(j.postedAt))}</span></span>
+              : '<span class="tag tag-none">Modalidad no indicada</span>'}<span>${esc(timeAgo(j.postedAt))}</span>${j.closesAt ? `<span>Abierta hasta el ${esc(fmtDay(j.closesAt))}</span>` : ''}</span>
           </p>
           ${j.description ? `<p class="job-desc">${esc(j.description)}</p>` : ''}
           ${j.source ? `<p class="job-source">Fuente: <a href="${esc(j.sourceUrl)}" target="_blank" rel="noopener noreferrer">${esc(j.source)}</a>. Los datos de este aviso son de esa fuente.</p>` : ''}
