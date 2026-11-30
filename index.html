@@ -354,11 +354,9 @@ h2 { font: 600 clamp(1.7rem, 4.4vw, 2.6rem)/1.12 var(--font-display); letter-spa
 .share:hover { background: var(--purple-soft); }
 .share:focus-visible, .share-menu a:focus-visible, .share-menu button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 @media (prefers-reduced-motion: no-preference) { .share { transition: background .15s ease; } }
-/* en pantallas angostas el botón queda solo con el ícono (el nombre lo lee el lector de pantalla), así entra al lado de "Postularme" */
-@media (max-width: 479px) {
-  .share { width: 44px; min-height: 44px; padding: 0; justify-content: center; }
-  .share-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-}
+/* el botón de compartir muestra solo el ícono (el nombre lo lee el lector de pantalla y aparece como ayuda al pasar el mouse) */
+.share { width: 44px; min-height: 44px; padding: 0; justify-content: center; }
+.share-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 @media (min-width: 700px) {
   .job-actions { grid-column: auto; align-self: center; margin-top: 0; flex-wrap: nowrap; flex-direction: row-reverse; }
 }
@@ -3127,7 +3125,7 @@ window.CREATIVOS_JOBS = [
           <span class="apply" aria-hidden="true">${byMail ? 'Postularme por mail' : (j.source ? `Ver en ${esc(j.source)}` : 'Postularme')}
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M8 7h9v9"/></svg>
           </span>
-          <button type="button" class="share" data-id="${esc(j.id || '')}" aria-haspopup="menu" aria-expanded="false" aria-label="Compartir la búsqueda de ${esc(j.title)} en ${esc(j.company)}">
+          <button type="button" class="share" data-id="${esc(j.id || '')}" aria-haspopup="menu" aria-expanded="false" title="Compartir" aria-label="Compartir la búsqueda de ${esc(j.title)} en ${esc(j.company)}">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.6l6.8-4M8.6 13.4l6.8 4"/></svg>
             <span class="share-label">Compartir</span>
           </button>
@@ -3238,7 +3236,6 @@ window.CREATIVOS_JOBS = [
     shareMenu.innerHTML = `
       <a role="menuitem" href="https://wa.me/?text=${enc(`${text} ${url}`)}" target="_blank" rel="noopener noreferrer" data-via="whatsapp">WhatsApp</a>
       <a role="menuitem" href="https://www.linkedin.com/sharing/share-offsite/?url=${enc(url)}" target="_blank" rel="noopener noreferrer" data-via="linkedin">LinkedIn</a>
-      <a role="menuitem" href="mailto:?subject=${enc(`Una búsqueda para vos: ${j.title}`)}&body=${enc(`${text}\n${url}`)}" data-via="mail">Mail</a>
       <button type="button" role="menuitem" data-copy="${esc(url)}">Copiar link</button>`;
     shareMenu.hidden = false;
     shareBtn = btn;
