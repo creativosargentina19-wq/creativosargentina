@@ -342,6 +342,45 @@ h2 { font: 600 clamp(1.7rem, 4.4vw, 2.6rem)/1.12 var(--font-display); letter-spa
   .apply { grid-column: auto; align-self: center; margin-top: 0; }
 }
 
+/* ---------- compartir una búsqueda ---------- */
+.job-actions { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; }
+.job-actions .apply { grid-column: auto; margin-top: 0; }
+.share {
+  position: relative; z-index: 2; /* por encima del link que cubre toda la fila */
+  display: inline-flex; align-items: center; gap: 7px; min-height: 42px; padding: 0 16px;
+  border: 2px solid var(--ink); border-radius: 999px; background: var(--surface); color: var(--ink);
+  font: 500 .9rem var(--font-display); cursor: pointer;
+}
+.share:hover { background: var(--purple-soft); }
+.share:focus-visible, .share-menu a:focus-visible, .share-menu button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) { .share { transition: background .15s ease; } }
+/* en pantallas angostas el botón queda solo con el ícono (el nombre lo lee el lector de pantalla), así entra al lado de "Postularme" */
+@media (max-width: 479px) {
+  .share { width: 44px; min-height: 44px; padding: 0; justify-content: center; }
+  .share-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+@media (min-width: 700px) {
+  .job-actions { grid-column: auto; align-self: center; margin-top: 0; flex-wrap: nowrap; flex-direction: row-reverse; }
+}
+.job.is-shared { background: var(--purple-wash); box-shadow: inset 5px 0 0 var(--purple); }
+.shared-note { margin: 0 0 14px; padding: 12px 16px; background: var(--lime); border: 2px solid var(--ink); border-radius: 14px; font-size: .95rem; }
+.shared-note .link-btn { margin-left: 6px; font-weight: 600; }
+
+.share-menu {
+  position: fixed; z-index: 60; display: grid; min-width: 190px; padding: 6px;
+  background: var(--surface); border: 2px solid var(--ink); border-radius: 16px; box-shadow: 5px 5px 0 var(--ink);
+}
+.share-menu[hidden], .share-toast[hidden] { display: none; }
+.share-menu a, .share-menu button {
+  display: flex; align-items: center; min-height: 44px; padding: 0 14px; border: 0; border-radius: 10px;
+  background: transparent; color: var(--ink); font: 500 .95rem var(--font-body, inherit); text-align: left; text-decoration: none; cursor: pointer;
+}
+.share-menu a:hover, .share-menu button:hover { background: var(--lime); }
+.share-toast {
+  position: fixed; z-index: 70; left: 50%; bottom: 24px; transform: translateX(-50%); margin: 0; padding: 12px 20px;
+  background: var(--ink); color: #fff; border-radius: 999px; font-size: .95rem; box-shadow: 0 6px 20px rgba(23, 26, 54, .25);
+}
+
 .empty { padding: 48px 24px; text-align: center; background: var(--surface); border: 2px dashed var(--outline); border-radius: var(--radius); color: var(--ink-2); }
 .empty-title { font: 600 1.25rem var(--font-display); color: var(--ink); margin-bottom: 6px; }
 .empty .btn { margin-top: 22px; }
@@ -547,6 +586,7 @@ h2 { font: 600 clamp(1.7rem, 4.4vw, 2.6rem)/1.12 var(--font-display); letter-spa
         </div>
 
         <noscript><p class="empty-note">Necesitás activar JavaScript para ver las vacantes.</p></noscript>
+        <p class="shared-note" id="sharedNote" hidden>Te compartieron esta búsqueda, es la primera de la lista. <button type="button" class="link-btn" id="sharedAll">Ver todas las vacantes</button></p>
         <ul class="job-list" id="jobList"></ul>
 
         <div class="empty" id="empty" hidden>
@@ -2640,6 +2680,19 @@ window.CREATIVOS_JOBS = [
     "postedAt": "2026-11-09",
     "url": "https://himalayas.app/companies/blackbox-strategies/jobs/social-media-manager-3389340449",
     "description": "Estrategia, hoja de ruta de contenidos y ejecución en todas las redes de la agencia y de sus clientes, coordinando redactores, diseñadores y marketing para hacer crecer audiencias y engagement."
+  },
+  {
+    "id": "zonajobs-2193917",
+    "title": "Analista de Marketing Automation, UX Content y Data",
+    "company": "Universidad de San Andrés",
+    "area": "social",
+    "modality": "hibrido",
+    "location": "Victoria, Buenos Aires (GBA)",
+    "level": "Junior",
+    "contract": "Full-time",
+    "postedAt": "2026-11-18",
+    "url": "https://www.zonajobs.com.ar/empleos/analista-marketing-automation-ux-content-data-admision-de-grado-universidad-de-san-andres-2193917.html",
+    "description": "Flujos automatizados de nurturing por mail y WhatsApp para el equipo de Admisión de Grado, con contenido pensado desde la experiencia del usuario, plantillas de mail responsive en HTML y CSS, y medición de resultados para ajustar las campañas."
   }
 ];
 
@@ -2791,7 +2844,8 @@ window.CREATIVOS_JOBS = [
 
   const CONFIG = Object.assign({
     demo: false, submitUrl: '', sheetCsvUrl: '', getOnBoard: false, maxAgeDays: 120,
-    newsletterFormUrl: '', newsletterEntry: '', analytics: null
+    newsletterFormUrl: '', newsletterEntry: '', analytics: null,
+    siteUrl: 'https://creativosargentina19-wq.github.io/creativosargentina/'   // base de los links que se comparten
   }, window.CREATIVOS_CONFIG);
 
   /* Áreas. Las que tienen extra:true viven siempre dentro del desplegable "•••".
@@ -2877,6 +2931,7 @@ window.CREATIVOS_JOBS = [
     area: AREA_BY_ID[params.get('area')] ? params.get('area') : '',
     modality: [...new Set((params.get('modalidad') || '').split(',').filter(id => MODE_BY_ID[id]))],
     q: (params.get('q') || '').slice(0, 80),
+    pin: (params.get('vacante') || '').slice(0, 120),   // búsqueda que alguien compartió: se muestra primera
     shown: PAGE_SIZE
   };
 
@@ -2885,6 +2940,7 @@ window.CREATIVOS_JOBS = [
     if (state.area) p.set('area', state.area);
     if (state.modality.length) p.set('modalidad', state.modality.join(','));
     if (state.q) p.set('q', state.q);
+    if (state.pin) p.set('vacante', state.pin);
     const qs = p.toString();
     try { history.replaceState(null, '', qs ? `?${qs}` : location.pathname); } catch (_) { /* file:// */ }
   }
@@ -2894,7 +2950,7 @@ window.CREATIVOS_JOBS = [
     list: $('#jobList'), count: $('#resultCount'), empty: $('#empty'), more: $('#loadMore'),
     areaChips: $('#areaChips'), areaMenu: $('#areaMenu'), modeChips: $('#modeChips'),
     q: $('#q'), clear: $('#clearFilters'), filters: $('.filters'),
-    msArea: $('#msArea'), msLinks: $('#msLinks'),
+    msArea: $('#msArea'), msLinks: $('#msLinks'), shared: $('#sharedNote'), sharedAll: $('#sharedAll'),
     nl: $('#newsletter'), nlForm: $('#nlForm'), nlEmail: $('#nlEmail'), nlMsg: $('#nlMsg')
   };
 
@@ -3046,7 +3102,7 @@ window.CREATIVOS_JOBS = [
     const byMail = /^mailto:/i.test(j.url);
     const tags = (j.tags || []).slice(0, 3).map(t => `<li>${esc(t)}</li>`).join('');
     return `
-      <li class="job">
+      <li class="job${state.pinOn && j.id === state.pin ? ' is-shared' : ''}">
         <div class="avatar av-${mode ? esc(j.modality) : 'none'}" aria-hidden="true">${esc(initials(j.company))}</div>
         <div class="job-main">
           <h3 class="job-title">
@@ -3067,18 +3123,31 @@ window.CREATIVOS_JOBS = [
             ${tags}
           </ul>
         </div>
-        <span class="apply" aria-hidden="true">${byMail ? 'Postularme por mail' : (j.source ? `Ver en ${esc(j.source)}` : 'Postularme')}
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M8 7h9v9"/></svg>
-        </span>
+        <div class="job-actions">
+          <span class="apply" aria-hidden="true">${byMail ? 'Postularme por mail' : (j.source ? `Ver en ${esc(j.source)}` : 'Postularme')}
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M8 7h9v9"/></svg>
+          </span>
+          <button type="button" class="share" data-id="${esc(j.id || '')}" aria-haspopup="menu" aria-expanded="false" aria-label="Compartir la búsqueda de ${esc(j.title)} en ${esc(j.company)}">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 10.6l6.8-4M8.6 13.4l6.8 4"/></svg>
+            <span class="share-label">Compartir</span>
+          </button>
+        </div>
       </li>`;
   }
 
   /* ---------- render ---------- */
   function render({ focusFrom = null } = {}) {
+    closeShare(false);
     const q = norm(state.q);
-    const results = jobs.filter(j => matches(j, { area: state.area, modality: state.modality, q }));
-    const visible = results.slice(0, state.shown);
+    let results = jobs.filter(j => matches(j, { area: state.area, modality: state.modality, q }));
     const filtered = Boolean(state.area || state.modality.length || q);
+    // Si llegó un link compartido (?vacante=...), esa búsqueda va primera. Apenas se usa un filtro, se suelta.
+    const pinned = state.pin && !filtered ? jobs.find(j => j.id === state.pin) : null;
+    if (filtered) state.pin = '';   // si no se encuentra todavía (las de Get on Board llegan en vivo), se conserva para el próximo armado
+    state.pinOn = Boolean(pinned);
+    if (pinned) results = [pinned, ...results.filter(j => j !== pinned)];
+    els.shared.hidden = !pinned;
+    const visible = results.slice(0, state.shown);
 
     els.list.innerHTML = visible.map(jobHtml).join('');
     els.list.hidden = results.length === 0;
@@ -3108,9 +3177,112 @@ window.CREATIVOS_JOBS = [
   }
 
   function resetFilters() {
-    state.area = ''; state.modality = []; state.q = ''; state.shown = PAGE_SIZE;
+    state.area = ''; state.modality = []; state.q = ''; state.pin = ''; state.shown = PAGE_SIZE;
     render();
   }
+
+  els.sharedAll.addEventListener('click', () => { state.pin = ''; state.shown = PAGE_SIZE; render(); });
+
+  /* ---------- compartir una búsqueda ---------- */
+  // El link lleva al sitio con esa búsqueda primera (sirve también para las que se postulan por mail).
+  const shareUrl = j => `${String(CONFIG.siteUrl).replace(/\/?$/, '/')}?vacante=${encodeURIComponent(j.id)}`;
+  const shareText = j => `${j.title} en ${j.company}${j.location ? ` (${j.location})` : ''}. Mirá la búsqueda en Creativos Argentina:`;
+
+  const shareMenu = document.createElement('div');
+  shareMenu.className = 'share-menu';
+  shareMenu.id = 'shareMenu';
+  shareMenu.setAttribute('role', 'menu');
+  shareMenu.setAttribute('aria-label', 'Compartir esta búsqueda');
+  shareMenu.hidden = true;
+  document.body.appendChild(shareMenu);
+  const shareToast = document.createElement('p');
+  shareToast.className = 'share-toast';
+  shareToast.setAttribute('role', 'status');
+  shareToast.hidden = true;
+  document.body.appendChild(shareToast);
+  let shareBtn = null, toastTimer;
+
+  function showToast(msg) {
+    shareToast.textContent = msg;
+    shareToast.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { shareToast.hidden = true; }, 2600);
+  }
+  function closeShare(returnFocus) {
+    if (shareMenu.hidden) return;
+    shareMenu.hidden = true;
+    if (shareBtn) { shareBtn.setAttribute('aria-expanded', 'false'); if (returnFocus) shareBtn.focus(); }
+    shareBtn = null;
+  }
+  async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); return true; } catch (_) { /* sin permiso: se prueba el método viejo */ }
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+    document.body.appendChild(ta); ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (_) { ok = false; }
+    ta.remove();
+    return ok;
+  }
+  function openShare(btn) {
+    const j = jobs.find(x => x.id === btn.dataset.id);
+    if (!j) return;
+    const url = shareUrl(j), text = shareText(j);
+    const via = name => track('compartir', { via: name, area: j.area });
+    // En el celular se usa el menú nativo de compartir (WhatsApp, mensajes, etc.); en la compu, un menú simple.
+    if (navigator.share && window.matchMedia('(pointer: coarse)').matches) {
+      navigator.share({ title: j.title, text, url }).then(() => via('nativo')).catch(() => { /* cerró el menú */ });
+      return;
+    }
+    const enc = encodeURIComponent;
+    shareMenu.innerHTML = `
+      <a role="menuitem" href="https://wa.me/?text=${enc(`${text} ${url}`)}" target="_blank" rel="noopener noreferrer" data-via="whatsapp">WhatsApp</a>
+      <a role="menuitem" href="https://www.linkedin.com/sharing/share-offsite/?url=${enc(url)}" target="_blank" rel="noopener noreferrer" data-via="linkedin">LinkedIn</a>
+      <a role="menuitem" href="mailto:?subject=${enc(`Una búsqueda para vos: ${j.title}`)}&body=${enc(`${text}\n${url}`)}" data-via="mail">Mail</a>
+      <button type="button" role="menuitem" data-copy="${esc(url)}">Copiar link</button>`;
+    shareMenu.hidden = false;
+    shareBtn = btn;
+    btn.setAttribute('aria-expanded', 'true');
+    const r = btn.getBoundingClientRect(), w = shareMenu.offsetWidth, h = shareMenu.offsetHeight;
+    const left = Math.max(8, Math.min(window.innerWidth - w - 8, r.right - w));
+    const below = r.bottom + 8 + h <= window.innerHeight;
+    shareMenu.style.left = `${left}px`;
+    shareMenu.style.top = `${below ? r.bottom + 8 : Math.max(8, r.top - 8 - h)}px`;
+    shareMenu.querySelector('[role="menuitem"]').focus();
+  }
+
+  els.list.addEventListener('click', e => {
+    const btn = e.target.closest('.share');
+    if (!btn) return;
+    e.preventDefault();
+    if (shareBtn === btn) { closeShare(true); return; }
+    closeShare(false);
+    openShare(btn);
+  });
+  shareMenu.addEventListener('click', async e => {
+    const item = e.target.closest('[role="menuitem"]');
+    if (!item) return;
+    const j = shareBtn && jobs.find(x => x.id === shareBtn.dataset.id);
+    if (item.dataset.copy) {
+      const ok = await copyText(item.dataset.copy);
+      if (j) track('compartir', { via: 'copiar', area: j.area });
+      showToast(ok ? 'Listo, link copiado' : 'No se pudo copiar el link');
+    } else if (j) {
+      track('compartir', { via: item.dataset.via, area: j.area });
+    }
+    closeShare(true);
+  });
+  shareMenu.addEventListener('keydown', e => {
+    const items = [...shareMenu.querySelectorAll('[role="menuitem"]')];
+    const i = items.indexOf(document.activeElement);
+    if (e.key === 'Escape') { e.preventDefault(); closeShare(true); }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+    else if (e.key === 'Tab') closeShare(false);
+  });
+  document.addEventListener('click', e => { if (!shareMenu.hidden && !e.target.closest('#shareMenu, .share')) closeShare(false); });
+  window.addEventListener('resize', () => closeShare(false));
+  window.addEventListener('scroll', () => closeShare(false), { passive: true });
 
   /* ---------- eventos ---------- */
   els.areaChips.addEventListener('click', e => {
