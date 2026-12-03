@@ -3407,6 +3407,21 @@ window.CREATIVOS_JOBS = [
     "postedAt": "2026-12-01",
     "url": "https://naranjax.na.teamtailor.com/jobs/750532-product-designer-sr-digital-accounts-wealth-mgmt",
     "description": "Guiar el diseño de cuentas digitales e inversiones de Naranja X, desde la investigación con usuarios hasta la entrega: wireframes, prototipos, tests de usabilidad y trabajo con desarrollo, producto y negocio, sumando aportes al sistema de diseño. Se piden experiencia como Product Designer Senior, portfolio sólido, Figma y uso de IA en el día a día. Trabajo híbrido y flexible desde Córdoba o Buenos Aires."
+  },
+  {
+    "id": "paisanos-motion-designer",
+    "title": "Motion Designer",
+    "company": "Paisanos",
+    "area": "motion",
+    "modality": "",
+    "location": "Colegiales, CABA (oficina del estudio)",
+    "tags": [
+      "Motion design",
+      "Sistemas de marca",
+      "IA generativa"
+    ],
+    "url": "https://www.paisanos.io/job/motion-designer",
+    "description": "Darle movimiento a marcas y productos digitales en el estudio Paisanos: sistemas de motion para identidades, logos animados, piezas para lanzamientos y redes, microinteracciones y prototipos, con IA generativa en el proceso. También presentar y defender propuestas ante clientes. Se piden experiencia en estudios, agencias o productoras, portfolio con sistemas de marca, base sólida de diseño gráfico y dominio de After Effects y Figma. Idioma: inglés deseable, para manejar cuentas."
   }
 ];
 
@@ -3660,12 +3675,17 @@ window.CREATIVOS_JOBS = [
     shown: PAGE_SIZE
   };
 
+  // Etiquetas UTM con las que llegó la visita (bio, story, newsletter...): se conservan en la URL
+  // para que Umami sepa de dónde vino, aunque después se usen filtros.
+  const utm = [...params].filter(([k]) => /^utm_(source|medium|campaign|content|term)$/.test(k)).map(([k, v]) => [k, v.slice(0, 100)]);
+
   function syncUrl() {
     const p = new URLSearchParams();
     if (state.area) p.set('area', state.area);
     if (state.modality.length) p.set('modalidad', state.modality.join(','));
     if (state.q) p.set('q', state.q);
     if (state.pin) p.set('vacante', state.pin);
+    utm.forEach(([k, v]) => p.set(k, v));
     const qs = p.toString();
     try { history.replaceState(null, '', qs ? `?${qs}` : location.pathname); } catch (_) { /* file:// */ }
   }
@@ -3831,7 +3851,7 @@ window.CREATIVOS_JOBS = [
         <div class="avatar av-${mode ? esc(j.modality) : 'none'}" aria-hidden="true">${esc(initials(j.company))}</div>
         <div class="job-main">
           <h3 class="job-title">
-            <a class="job-link" data-area="${esc(j.area)}" data-mod="${esc(j.modality || 'sin-dato')}" href="${esc(safeUrl(j.url))}"${byMail ? '' : ' target="_blank" rel="noopener noreferrer"'}>${esc(j.title)}<span class="sr-only"> en ${esc(j.company)} (${byMail ? 'se postula por mail' : 'se abre en una pestaña nueva'})</span></a>
+            <a class="job-link" data-id="${esc(j.id)}" data-company="${esc(j.company)}" data-area="${esc(j.area)}" data-mod="${esc(j.modality || 'sin-dato')}" href="${esc(safeUrl(j.url))}"${byMail ? '' : ' target="_blank" rel="noopener noreferrer"'}>${esc(j.title)}<span class="sr-only"> en ${esc(j.company)} (${byMail ? 'se postula por mail' : 'se abre en una pestaña nueva'})</span></a>
           </h3>
           <p class="job-meta">
             <span class="meta-group"><strong>${esc(j.company)}</strong><span>${esc(j.location)}</span></span>
@@ -3910,7 +3930,8 @@ window.CREATIVOS_JOBS = [
 
   /* ---------- compartir una búsqueda ---------- */
   // El link lleva al sitio con esa búsqueda primera (sirve también para las que se postulan por mail).
-  const shareUrl = j => `${String(CONFIG.siteUrl).replace(/\/?$/, '/')}?vacante=${encodeURIComponent(j.id)}`;
+  // Llevan etiquetas UTM para saber en Umami cuántas visitas trae cada forma de compartir.
+  const shareUrl = (j, source) => `${String(CONFIG.siteUrl).replace(/\/?$/, '/')}?vacante=${encodeURIComponent(j.id)}&utm_source=${encodeURIComponent(source)}&utm_medium=compartir`;
   const shareText = j => `${j.title} en ${j.company}${j.location ? ` (${j.location})` : ''}. Mirá la búsqueda en Creativos Argentina:`;
 
   const shareMenu = document.createElement('div');
@@ -3952,18 +3973,18 @@ window.CREATIVOS_JOBS = [
   function openShare(btn) {
     const j = jobs.find(x => x.id === btn.dataset.id);
     if (!j) return;
-    const url = shareUrl(j), text = shareText(j);
-    const via = name => track('compartir', { via: name, area: j.area });
+    const text = shareText(j);
+    const via = name => track('compartir', { via: name, area: j.area, empresa: j.company, vacante: j.id });
     // En el celular se usa el menú nativo de compartir (WhatsApp, mensajes, etc.); en la compu, un menú simple.
     if (navigator.share && window.matchMedia('(pointer: coarse)').matches) {
-      navigator.share({ title: j.title, text, url }).then(() => via('nativo')).catch(() => { /* cerró el menú */ });
+      navigator.share({ title: j.title, text, url: shareUrl(j, 'celular') }).then(() => via('nativo')).catch(() => { /* cerró el menú */ });
       return;
     }
     const enc = encodeURIComponent;
     shareMenu.innerHTML = `
-      <a role="menuitem" href="https://wa.me/?text=${enc(`${text} ${url}`)}" target="_blank" rel="noopener noreferrer" data-via="whatsapp">WhatsApp</a>
-      <a role="menuitem" href="https://www.linkedin.com/sharing/share-offsite/?url=${enc(url)}" target="_blank" rel="noopener noreferrer" data-via="linkedin">LinkedIn</a>
-      <button type="button" role="menuitem" data-copy="${esc(url)}">Copiar link</button>`;
+      <a role="menuitem" href="https://wa.me/?text=${enc(`${text} ${shareUrl(j, 'whatsapp')}`)}" target="_blank" rel="noopener noreferrer" data-via="whatsapp">WhatsApp</a>
+      <a role="menuitem" href="https://www.linkedin.com/sharing/share-offsite/?url=${enc(shareUrl(j, 'linkedin'))}" target="_blank" rel="noopener noreferrer" data-via="linkedin">LinkedIn</a>
+      <button type="button" role="menuitem" data-copy="${esc(shareUrl(j, 'link-copiado'))}">Copiar link</button>`;
     shareMenu.hidden = false;
     shareBtn = btn;
     btn.setAttribute('aria-expanded', 'true');
@@ -3989,10 +4010,10 @@ window.CREATIVOS_JOBS = [
     const j = shareBtn && jobs.find(x => x.id === shareBtn.dataset.id);
     if (item.dataset.copy) {
       const ok = await copyText(item.dataset.copy);
-      if (j) track('compartir', { via: 'copiar', area: j.area });
+      if (j) track('compartir', { via: 'copiar', area: j.area, empresa: j.company, vacante: j.id });
       showToast(ok ? 'Listo, link copiado' : 'No se pudo copiar el link');
     } else if (j) {
-      track('compartir', { via: item.dataset.via, area: j.area });
+      track('compartir', { via: item.dataset.via, area: j.area, empresa: j.company, vacante: j.id });
     }
     closeShare(true);
   });
@@ -4139,7 +4160,7 @@ window.CREATIVOS_JOBS = [
   document.addEventListener('click', e => {
     const a = e.target.closest && e.target.closest('a');
     if (!a) return;
-    if (a.classList.contains('job-link')) track('postularme', { area: a.dataset.area, modalidad: a.dataset.mod });
+    if (a.classList.contains('job-link')) track('postularme', { area: a.dataset.area, modalidad: a.dataset.mod, empresa: a.dataset.company, vacante: a.dataset.id });
     else if (a.classList.contains('portal-link')) track('otro-portal', { portal: a.dataset.portal, area: a.dataset.area });
     else if (a.hasAttribute('data-submit')) track('publicar-busqueda');
   });
