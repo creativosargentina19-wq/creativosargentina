@@ -5706,7 +5706,9 @@ window.CREATIVOS_JOBS = [
   // Solo se permiten links http(s): evita "javascript:" si algún día los datos vienen de un formulario.
   // (y mailto:, para búsquedas que piden mandar el CV por mail)
   const safeUrl = u => (/^(https?:\/\/|mailto:)/i.test(u || '') ? u : '#');
-  const initials = name => String(name).split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+  // Iniciales del círculo: se ignora lo que va entre paréntesis y los signos ("Pragmatike (para un hotel)" -> "P").
+  const initials = name => String(name).replace(/\([^)]*\)?/g, ' ').split(/\s+/)
+    .map(w => w.replace(/^[^\p{L}\p{N}]+/u, '')).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase();
 
   // "2026-12-15" -> "15/12"
   const fmtDay = iso => String(iso).slice(5, 10).split('-').reverse().join('/');
