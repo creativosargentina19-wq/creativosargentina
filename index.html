@@ -195,7 +195,7 @@ h2 { font: 600 clamp(1.7rem, 4.4vw, 2.6rem)/1.12 var(--font-display); letter-spa
 .result-count { color: var(--ink-3); font-size: .95rem; }
 .updated { flex-basis: 100%; font-size: .88rem; color: var(--ink-3); }
 
-.filters { display: grid; gap: 18px; margin-bottom: 28px; }
+.filters { display: grid; gap: 18px; margin-bottom: 16px; }
 
 .search-row {
   position: relative; display: flex; align-items: center;
@@ -264,6 +264,20 @@ h2 { font: 600 clamp(1.7rem, 4.4vw, 2.6rem)/1.12 var(--font-display); letter-spa
 .chip-check.on.chip-hibrido { background: var(--ink); color: #fff; }
 .chip-check.on.chip-hibrido .count { color: #C9CBE0; }
 .chip-check.on.chip-presencial { background: var(--purple); }
+
+/* fecha: desplegable chico, separado de los filtros y pegado a la lista */
+.list-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 12px; }
+.list-tools .link-btn { white-space: nowrap; }
+.date-filter { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.date-filter .filter-label { padding-top: 0; font-size: .72rem; }
+.select.date-select {
+  flex: none; min-height: 34px; padding: 0 32px 0 12px; border: 1.5px solid var(--outline);
+  font-size: 1rem; background-position: right 12px center; background-size: 10px 7px;
+}
+.select.date-select:hover { border-color: var(--ink); }
+.select.date-select.is-active { background-color: var(--purple); border-color: var(--ink); }
+@media (max-width: 699px) { .date-filter { order: -1; margin-left: 0; } }
+@media (min-width: 700px) { .select.date-select { font-size: .84rem; } }
 
 /* En celular las pastillas se deslizan en una sola fila */
 @media (max-width: 699px) {
@@ -580,7 +594,13 @@ h2 { font: 600 clamp(1.7rem, 4.4vw, 2.6rem)/1.12 var(--font-display); letter-spa
             <div class="chips" id="modeChips"></div>
           </div>
 
-          <button type="button" class="link-btn" id="clearFilters" hidden>Limpiar filtros</button>
+          <div class="list-tools">
+            <button type="button" class="link-btn" id="clearFilters" hidden>Limpiar filtros</button>
+            <div class="date-filter">
+              <label class="filter-label" for="dateRange">Publicadas</label>
+              <select class="select date-select" id="dateRange"></select>
+            </div>
+          </div>
         </div>
 
         <noscript><p class="empty-note">Necesitás activar JavaScript para ver las vacantes.</p></noscript>
@@ -589,7 +609,7 @@ h2 { font: 600 clamp(1.7rem, 4.4vw, 2.6rem)/1.12 var(--font-display); letter-spa
 
         <div class="empty" id="empty" hidden>
           <p class="empty-title">No encontramos vacantes con esos filtros.</p>
-          <p>Probá con otra área o modalidad, o sacá algún filtro.</p>
+          <p>Probá con otra área, modalidad o fecha, o sacá algún filtro.</p>
           <button type="button" class="btn btn-ghost" id="emptyClear">Ver todas las vacantes</button>
         </div>
 
@@ -5726,6 +5746,14 @@ window.CREATIVOS_JOBS = [
     { id: 'hibrido',    label: 'Híbrido' },
     { id: 'presencial', label: 'Presencial' }
   ];
+  /* Filtro "Publicadas": cuántos días entran contando hoy (3 = hoy, ayer y anteayer). */
+  const DATE_RANGES = [
+    { days: 0,  label: 'Todas' },
+    { days: 3,  label: 'Últimos 3 días' },
+    { days: 7,  label: 'Última semana' },
+    { days: 15, label: 'Últimos 15 días' },
+    { days: 30, label: 'Último mes' }
+  ];
   const AREA_BY_ID = Object.fromEntries(AREAS.map(a => [a.id, a]));
   const MODE_BY_ID = Object.fromEntries(MODES.map(m => [m.id, m]));
   const PAGE_SIZE = 5;      // vacantes que se ven por defecto (y cuántas se suman con "Mostrar más")
@@ -5754,9 +5782,13 @@ window.CREATIVOS_JOBS = [
   // "2026-12-15" -> "15/12"
   const fmtDay = iso => String(iso).slice(5, 10).split('-').reverse().join('/');
 
+  // Días corridos desde la publicación, según el calendario de Argentina (UTC-3).
+  // Sin fecha devuelve NaN: esas vacantes no entran en ningún rango, solo en "Todas".
+  const daysAgo = iso => Math.floor((Date.now() - 3 * 36e5) / 864e5) - Math.floor(Date.parse(String(iso || '').slice(0, 10)) / 864e5);
+
   function timeAgo(iso) {
     if (!iso) return '';   // si el aviso original no muestra fecha, no inventamos una
-    const days = Math.floor((Date.now() - new Date(iso).getTime()) / 864e5);
+    const days = daysAgo(iso);
     if (days <= 0) return 'hoy';
     if (days === 1) return 'ayer';
     if (days < 14) return `hace ${days} días`;
@@ -5783,7 +5815,8 @@ window.CREATIVOS_JOBS = [
   let jobs = allJobs();
 
   // modality es una lista: si está vacía se muestran todas; si tiene varias, alcanza con que coincida una (remoto O híbrido).
-  const matches = (j, { area, modality, q }) =>
+  const matches = (j, { area, modality, q, days = state.days }) =>
+    (!days || daysAgo(j.postedAt) < days) &&
     (!area || j.area === area) &&
     (!modality.length || modality.includes(j.modality)) &&
     (!q || q.split(/\s+/).every(term => j._search.includes(term)));
@@ -5794,6 +5827,7 @@ window.CREATIVOS_JOBS = [
     area: AREA_BY_ID[params.get('area')] ? params.get('area') : '',
     modality: [...new Set((params.get('modalidad') || '').split(',').filter(id => MODE_BY_ID[id]))],
     q: (params.get('q') || '').slice(0, 80),
+    days: DATE_RANGES.some(r => String(r.days) === params.get('fecha')) ? Number(params.get('fecha')) : 0,
     pin: (params.get('vacante') || '').slice(0, 120),   // búsqueda que alguien compartió: se muestra primera
     shown: PAGE_SIZE
   };
@@ -5807,6 +5841,7 @@ window.CREATIVOS_JOBS = [
     if (state.area) p.set('area', state.area);
     if (state.modality.length) p.set('modalidad', state.modality.join(','));
     if (state.q) p.set('q', state.q);
+    if (state.days) p.set('fecha', state.days);
     if (state.pin) p.set('vacante', state.pin);
     utm.forEach(([k, v]) => p.set(k, v));
     const qs = p.toString();
@@ -5817,7 +5852,7 @@ window.CREATIVOS_JOBS = [
   const els = {
     list: $('#jobList'), count: $('#resultCount'), empty: $('#empty'), more: $('#loadMore'),
     areaChips: $('#areaChips'), areaMenu: $('#areaMenu'), modeChips: $('#modeChips'),
-    q: $('#q'), clear: $('#clearFilters'), filters: $('.filters'),
+    q: $('#q'), date: $('#dateRange'), clear: $('#clearFilters'), filters: $('.filters'),
     msArea: $('#msArea'), msLinks: $('#msLinks'), shared: $('#sharedNote'), sharedAll: $('#sharedAll'),
     nl: $('#newsletter'), nlForm: $('#nlForm'), nlEmail: $('#nlEmail'), nlMsg: $('#nlMsg')
   };
@@ -5945,6 +5980,22 @@ window.CREATIVOS_JOBS = [
     });
   }
 
+  /* ---------- filtro de fecha: un desplegable (los rangos se incluyen entre sí, se elige uno) ---------- */
+  function buildDateRanges() {
+    els.date.innerHTML = DATE_RANGES.map(r => `<option value="${r.days}">${esc(r.label)}</option>`).join('');
+  }
+
+  function updateDateRanges(q) {
+    DATE_RANGES.forEach((r, i) => {
+      const n = jobs.filter(j => matches(j, { area: state.area, modality: state.modality, q, days: r.days })).length;
+      const option = els.date.options[i];
+      option.textContent = `${r.label} (${n})`;
+      option.disabled = n === 0 && r.days !== 0 && r.days !== state.days;
+    });
+    els.date.value = String(state.days);
+    els.date.classList.toggle('is-active', state.days > 0);
+  }
+
   /* ---------- "Más búsquedas": links a búsquedas ya filtradas en otros portales ---------- */
   function buildMoreSearches() {
     els.msArea.innerHTML = AREAS.map(a => `<option value="${esc(a.id)}">${esc(a.label)}</option>`).join('');
@@ -6008,7 +6059,7 @@ window.CREATIVOS_JOBS = [
     closeShare(false);
     const q = norm(state.q);
     let results = jobs.filter(j => matches(j, { area: state.area, modality: state.modality, q }));
-    const filtered = Boolean(state.area || state.modality.length || q);
+    const filtered = Boolean(state.area || state.modality.length || state.days || q);
     // Si llegó un link compartido (?vacante=...), esa búsqueda va primera. Apenas se usa un filtro, se suelta.
     const pinned = state.pin && !filtered ? jobs.find(j => j.id === state.pin) : null;
     if (filtered) state.pin = '';   // si no se encuentra todavía (las de Get on Board llegan en vivo), se conserva para el próximo armado
@@ -6033,6 +6084,7 @@ window.CREATIVOS_JOBS = [
 
     updateAreaChips(q);
     updateModeChecks(q);
+    updateDateRanges(q);
     relayoutAreas();
     if (els.q.value !== state.q) els.q.value = state.q;
     if (state.area && els.msArea.value !== state.area) { els.msArea.value = state.area; renderPortalLinks(); }
@@ -6045,7 +6097,7 @@ window.CREATIVOS_JOBS = [
   }
 
   function resetFilters() {
-    state.area = ''; state.modality = []; state.q = ''; state.pin = ''; state.shown = PAGE_SIZE;
+    state.area = ''; state.modality = []; state.days = 0; state.q = ''; state.pin = ''; state.shown = PAGE_SIZE;
     render();
   }
 
@@ -6188,6 +6240,12 @@ window.CREATIVOS_JOBS = [
     render();
   });
 
+  els.date.addEventListener('change', () => {
+    state.days = Number(els.date.value);
+    state.shown = PAGE_SIZE;
+    render();
+  });
+
   els.msArea.addEventListener('change', renderPortalLinks);
 
   let timer;
@@ -6209,6 +6267,7 @@ window.CREATIVOS_JOBS = [
   /* ---------- arranque ---------- */
   buildAreaChips();
   buildModeChecks();
+  buildDateRanges();
   buildMoreSearches();
 
   $('#demoBanner').hidden = !CONFIG.demo;
